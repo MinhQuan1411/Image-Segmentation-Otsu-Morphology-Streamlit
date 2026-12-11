@@ -1,0 +1,84 @@
+# Image Segmentation Pipeline – Gaussian, Canny, Otsu Threshold & Morphology (Streamlit)
+
+Báo cáo môn **Xử lý ảnh số**. Dự án xây dựng pipeline **tách vật thể khỏi nền** (tạo mask nhị phân: *vật trắng, nền đen*) cho 36 ảnh chụp đồ vật trên nền bìa carton. Pipeline gồm các bước xử lý ảnh cổ điển: **Grayscale, Gaussian Blur, Canny, Otsu Threshold, Morphology (Close/Open)**. Toàn bộ tham số chỉnh được bằng thanh trượt trên giao diện **Streamlit**, và kết quả từng bước được lưu ra thư mục.
+
+![36 ảnh đầu vào](docs/tap_anh_36.jpg)
+
+---
+
+## 1. Pipeline (`CodeNew.py`)
+
+```
+ data/*.jpg (720×845) ─► Grayscale ─► Gaussian Blur k×k ─┬─► Canny (auto hoặc tay) ──► output/canny/   (chỉ để quan sát biên)
+                                                          │
+                                                          └─► Threshold: Otsu hoặc ngưỡng tay
+                                                                 └─ nếu trung bình > 127 thì đảo ảnh (đảm bảo vật trắng – nền đen)
+                                                                       ─► output/binary/
+                                                              ─► Morphology: CLOSE × n (vá lỗ hở) ─► OPEN × m (lọc nhiễu)
+                                                                       ─► output/mask/  (MASK CUỐI)
+```
+
+| Tham số (thanh bên) | Khoảng | Mặc định |
+|---|---|---|
+| Gaussian Blur kernel | 3–11 (số lẻ) | 5 |
+| Otsu / ngưỡng tay | bật Otsu, hoặc ngưỡng 0–255 | Otsu, 120 |
+| Kernel morphology | 3–11 (số lẻ) | 5 |
+| Số lần Close / Open | 1–5 / 1–5 | 2 / 1 |
+| Canny | **Auto Canny** (σ = 0.33 quanh trung vị: low = (1−σ)·median, high = (1+σ)·median) hoặc Low/High tay | Auto; 60 / 150 |
+
+Bấm **🚀 XỬ LÝ ẢNH** thì mỗi ảnh hiển thị thành một hàng 6 cột: *Gốc, Gray, Blur, Canny, Binary, MASK*. Ảnh kết quả được ghi vào `output/`.
+
+## 2. Dữ liệu và kết quả trong repo
+- `data/`: 36 ảnh (720×845) chụp từ trên xuống. Mỗi ảnh có **một đồ vật** (bút dạ quang, điện thoại, tua vít, kéo, sạc, đồ chơi…) và **một thẻ marker** đen trắng trên nền vàng ở góc trái.
+- `output/canny`, `output/binary`, `output/mask`: kết quả lần chạy được lưu kèm báo cáo.
+
+Mình phân tích định lượng các mask đã lưu:
+
+| Đánh giá mask trong `output/mask/` | Số ảnh |
+|---|---|
+| **Trắng toàn bộ (100 % "vật")**, mask hỏng | **16 / 36** |
+| Vùng trắng chiếm 40–99 % khung hình (dính nền) | 13 / 36 |
+| Vùng trắng ≤ 40 % | 7 / 36 |
+
+Chạy lại pipeline với **tham số mặc định** (Blur 5, Otsu, kernel 5, Close 2, Open 1): vùng trắng chiếm trung vị **37.6 %** khung hình (6.5–52.8 %), trung vị **7.5 vùng liên thông** mỗi ảnh (tối đa 90). Trong khi đó vật thật chỉ chiếm vài phần trăm diện tích ảnh.
+
+![Ví dụ: ảnh gốc – binary – mask đã lưu](docs/vi_du_anh_binary_mask.jpg)
+
+*Từ trái sang: ảnh gốc, binary (Otsu), mask cuối. Hàng 1: vật và marker được tách, nhưng dính cả mép nền. Hàng 2–3: nền sáng không đều bị Otsu tách thành "vật", phép Close lấp đầy, nên mask gần như trắng toàn bộ.*
+
+**Nguyên nhân chính:**
+1. Ánh sáng **không đều** (vignetting, bóng đổ) trên nền carton. Ngưỡng **toàn cục** Otsu phân tách *vùng sáng với vùng tối của nền*, không phải *vật với nền*.
+2. Quy tắc "trung bình > 127 thì đảo" chỉ đúng khi vật chiếm ít hơn nền **sau** khi ngưỡng đã đúng.
+3. **Thẻ marker** tương phản cao luôn bị tính là vật. Close nhiều lần với kernel lớn nối các mảng nền lại thành một khối.
+
+## 3. Cài đặt và chạy
+```bash
+pip install -r requirements.txt
+streamlit run CodeNew.py        # đặt ảnh trong data/, kết quả ghi vào output/
+```
+
+## 4. Ưu điểm
+- Pipeline rõ ràng, đúng trình tự kinh điển. Hiển thị **từng bước cạnh nhau**, rất trực quan cho việc học và báo cáo.
+- **Tham số tương tác** (blur, ngưỡng, kernel, số lần close/open, Canny tay hoặc tự động) giúp quan sát ngay ảnh hưởng của từng tham số.
+- Có **Auto Canny** theo trung vị, Otsu tự chọn ngưỡng, và bước tự đảo cực tính để mask luôn là vật trắng trên nền đen.
+- Tự lưu kết quả từng giai đoạn ra thư mục riêng, có thể dùng làm nhãn hoặc so sánh về sau.
+
+## 5. Nhược điểm / hạn chế
+1. **Chất lượng mask thấp** trên bộ ảnh này: 16/36 mask trắng toàn bộ, đa số còn lại dính nền (xem mục 2).
+2. **Không loại thẻ marker**, dù marker xuất hiện trong mọi ảnh.
+3. **Một bộ tham số dùng cho tất cả ảnh**, trong khi độ sáng thay đổi theo từng ảnh. Không có cơ chế tự chọn tham số.
+4. Canny được tính nhưng **không dùng** để tạo mask.
+5. **Không có ground truth và chỉ số đánh giá** (IoU, Dice), nên không đo được chất lượng một cách khách quan.
+6. Mỗi lần bấm nút, Streamlit xử lý và hiển thị lại **toàn bộ 36 ảnh × 6 cột**, khá chậm. Kết quả bị ghi đè, không lưu kèm tham số đã dùng.
+7. Bản trong repo không có file báo cáo, chỉ có code và kết quả.
+
+## 6. Hướng khắc phục & tối ưu
+- **Chuẩn hoá ánh sáng trước khi phân ngưỡng**: trừ nền bằng phép *top-hat/black-hat*, hoặc chia cho ảnh nền làm mờ mạnh (Gaussian σ lớn). Hoặc dùng **ngưỡng thích nghi** (`adaptiveThreshold`), CLAHE.
+- **Dùng màu thay vì xám**: nền carton có độ bão hoà thấp và Hue ổn định, nên ngưỡng trên **kênh S (HSV)** hoặc khoảng cách màu tới nền (Lab) tách vật tốt hơn nhiều.
+- **Loại marker**: phát hiện bằng `cv2.aruco` hoặc theo màu vàng, rồi xoá vùng đó khỏi mask. Hoặc giữ **thành phần liên thông lớn nhất** không chạm biên ảnh.
+- **Kết hợp biên**: dùng Canny + dilate + `findContours` + fill để tạo mask, hoặc dùng mask thô làm khởi tạo cho **GrabCut** / watershed.
+- Thêm nhãn tay cho vài ảnh và tính **IoU/Dice** để tìm tham số tốt nhất (grid search). Lưu tham số kèm kết quả. Cache kết quả và chỉ hiển thị ảnh đang chọn.
+- Nâng cao: mô hình tách nền học sâu (U²-Net, SAM) để so sánh với phương pháp cổ điển.
+
+---
+*Báo cáo môn Xử lý ảnh số · Python, OpenCV, NumPy, Streamlit.*

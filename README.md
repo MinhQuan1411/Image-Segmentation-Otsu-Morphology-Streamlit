@@ -8,24 +8,37 @@ Báo cáo môn **Xử lý ảnh số**. Dự án xây dựng pipeline **tách v�
 
 ## 👥 Sinh viên thực hiện
 
-| STT | Họ và tên |
-|:-:|---|
-| 1 | Lại Đỗ Minh Quân |
-| 2 | Nguyễn Vũ Thanh |
-| 3 | Hồ Ấn Triệu |
-| 4 | Nguyễn Thị Thủy Tiên |
+| STT | Họ và tên | GitHub |
+|:-:|---|---|
+| 1 | Lại Đỗ Minh Quân | [@MinhQuan1411](https://github.com/MinhQuan1411) |
+| 2 | Nguyễn Vũ Thanh | [@JustStarbon112](https://github.com/JustStarbon112) |
+| 3 | Hồ Ấn Triệu | [@HoAnTrieu](https://github.com/HoAnTrieu) |
+| 4 | Nguyễn Thị Thủy Tiên | [@ohgum998-max](https://github.com/ohgum998-max) |
 
 ## 1. Pipeline (`CodeNew.py`)
 
+```mermaid
+flowchart LR
+    IN["🖼️ data/*.jpg<br/>720×845"] --> G["Grayscale"] --> GB["Gaussian Blur k×k"]
+    GB --> CN["Canny<br/>auto hoặc tay"] --> O1["📁 output/canny/<br/>chỉ để quan sát biên"]
+    GB --> TH["Threshold<br/>Otsu hoặc ngưỡng tay"] --> INV{"Trung bình > 127?"}
+    INV -->|"Có: đảo ảnh"| BIN["📁 output/binary/<br/>vật trắng – nền đen"]
+    INV -->|"Không"| BIN
+    BIN --> MC["Morphology CLOSE × n<br/>vá lỗ hở"] --> MO["OPEN × m<br/>lọc nhiễu"] --> MK["📁 output/mask/<br/>MASK CUỐI"]
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F7FA,stroke:#00ACC1,stroke-width:2px,color:#006064
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class IN input
+    class G,GB,CN,TH,INV,MC,MO proc
+    class O1,BIN store
+    class MK out
 ```
- data/*.jpg (720×845) ─► Grayscale ─► Gaussian Blur k×k ─┬─► Canny (auto hoặc tay) ──► output/canny/   (chỉ để quan sát biên)
-                                                          │
-                                                          └─► Threshold: Otsu hoặc ngưỡng tay
-                                                                 └─ nếu trung bình > 127 thì đảo ảnh (đảm bảo vật trắng – nền đen)
-                                                                       ─► output/binary/
-                                                              ─► Morphology: CLOSE × n (vá lỗ hở) ─► OPEN × m (lọc nhiễu)
-                                                                       ─► output/mask/  (MASK CUỐI)
-```
+
+<sub>🟦 Đầu vào / cảm biến · 🟩 Vi điều khiển / bộ điều khiển · 🟨 Truyền thông · 🟪 Xử lý / AI · 🩵 Lưu trữ / Cloud · 🟥 Đầu ra / cơ cấu chấp hành</sub>
 
 | Tham số (thanh bên) | Khoảng | Mặc định |
 |---|---|---|

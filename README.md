@@ -6,6 +6,15 @@ Báo cáo môn **Xử lý ảnh số**. Dự án xây dựng pipeline **tách v�
 
 ---
 
+## 👥 Sinh viên thực hiện
+
+| STT | Họ và tên |
+|:-:|---|
+| 1 | Lại Đỗ Minh Quân |
+| 2 | Nguyễn Vũ Thanh |
+| 3 | Hồ Ấn Triệu |
+| 4 | Nguyễn Thị Thủy Tiên |
+
 ## 1. Pipeline (`CodeNew.py`)
 
 ```
@@ -79,6 +88,22 @@ streamlit run CodeNew.py        # đặt ảnh trong data/, kết quả ghi vào
 - **Kết hợp biên**: dùng Canny + dilate + `findContours` + fill để tạo mask, hoặc dùng mask thô làm khởi tạo cho **GrabCut** / watershed.
 - Thêm nhãn tay cho vài ảnh và tính **IoU/Dice** để tìm tham số tốt nhất (grid search). Lưu tham số kèm kết quả. Cache kết quả và chỉ hiển thị ảnh đang chọn.
 - Nâng cao: mô hình tách nền học sâu (U²-Net, SAM) để so sánh với phương pháp cổ điển.
+
+## 🔐 Lỗ hổng còn tồn tại & hướng khắc phục (dành cho người tải về sử dụng)
+
+> Đánh giá tĩnh mã nguồn ngày 13/12/2026. Dự án phục vụ **học tập**, chưa được kiểm thử bảo mật để dùng trong môi trường thật. Nếu tải về sử dụng, hãy đọc bảng dưới và khắc phục các mục 🔴 trước khi triển khai.
+
+| # | Lỗ hổng | Vị trí | Mức | Rủi ro | Cách khắc phục |
+|:-:|---|---|:-:|---|---|
+| 1 | Streamlit lắng nghe trên mọi địa chỉ mạng | `streamlit run …` (mặc định) | 🟠 Trung bình | Ai cùng mạng LAN mở được địa chỉ *Network URL* là dùng được giao diện, không cần đăng nhập | Chạy `streamlit run app.py --server.address 127.0.0.1`; nếu cần chia sẻ, đặt sau reverse proxy có đăng nhập |
+| 2 | Ghi đè kết quả vào thư mục `output/` | `CodeNew.py` (`cv2.imwrite` vào `CANNY_DIR`, `BINARY_DIR`, `MASK_DIR`) | 🟡 Thấp | Chạy lại sẽ ghi đè kết quả cũ, ảnh trùng tên bị thay thế mà không cảnh báo | Ghi vào thư mục có dấu thời gian, hoặc hỏi trước khi ghi đè |
+| 3 | Xử lý mọi file trong `DATA_DIR`, không giới hạn kích thước | `CodeNew.py` (`Path(DATA_DIR).glob("*.*")`) | 🟡 Thấp | Ảnh rất lớn làm chương trình chậm/treo do hết RAM | Lọc theo đuôi ảnh hợp lệ và thu nhỏ ảnh trước khi xử lý |
+| 4 | Thư viện không ghim phiên bản | `requirements.txt` | 🟡 Thấp | Cài vào thời điểm khác có thể kéo bản mới không tương thích hoặc bản đã bị lỗi bảo mật | Tạo môi trường ảo (`python -m venv .venv`), cài rồi `pip freeze > requirements.lock`; kiểm tra bằng `pip-audit` |
+
+### ✅ Checklist trước khi chạy
+
+- [ ] Chạy Streamlit ở `127.0.0.1`.
+- [ ] Sao lưu thư mục `output/` nếu muốn giữ kết quả cũ.
 
 ---
 *Báo cáo môn Xử lý ảnh số · Python, OpenCV, NumPy, Streamlit.*

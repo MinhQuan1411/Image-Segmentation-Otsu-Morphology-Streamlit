@@ -13,7 +13,7 @@ Báo cáo môn **Xử lý ảnh số**. Dự án xây dựng pipeline **tách v�
 | 1 | Lại Đỗ Minh Quân | [@MinhQuan1411](https://github.com/MinhQuan1411) |
 | 2 | Nguyễn Vũ Thanh | [@JustStarbon112](https://github.com/JustStarbon112) |
 | 3 | Hồ Ấn Triệu | [@HoAnTrieu](https://github.com/HoAnTrieu) |
-| 4 | Nguyễn Thị Thủy Tiên | [@ohgum998-max](https://github.com/ohgum998-max) |
+| 4 | Nguyễn Thị Thủy Tiên | [@ohgum](https://github.com/ohgum) |
 
 ## 📊 Dữ liệu & tiền xử lý
 

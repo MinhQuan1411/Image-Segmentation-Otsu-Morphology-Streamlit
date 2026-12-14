@@ -15,6 +15,65 @@ Báo cáo môn **Xử lý ảnh số**. Dự án xây dựng pipeline **tách v�
 | 3 | Hồ Ấn Triệu | [@HoAnTrieu](https://github.com/HoAnTrieu) |
 | 4 | Nguyễn Thị Thủy Tiên | [@ohgum998-max](https://github.com/ohgum998-max) |
 
+## 📊 Dữ liệu & tiền xử lý
+
+### Bộ dữ liệu
+
+| Mục | Giá trị |
+|---|---|
+| Thư mục | `data/` (có trong repo) |
+| Số ảnh | **36 ảnh JPG** (`img_11` … `img_70`, không liên tục) |
+| Kích thước | Tất cả **720 × 845** điểm ảnh, 3 kênh màu (đã kiểm tra bằng Pillow) |
+| Nội dung | Chụp từ trên xuống: **1 đồ vật** (bút dạ quang, điện thoại, tua vít, kéo, sạc, đồ chơi…) + **1 thẻ marker** đen trắng ở góc trái, trên nền carton vàng |
+| Nhãn / ground truth | **Không có**: đây là bài toán phân đoạn **không giám sát**, không có mask chuẩn để so sánh |
+| Kết quả lưu | `output/canny/`, `output/binary/`, `output/mask/`: mỗi thư mục 36 ảnh |
+
+### Các bước tiền xử lý và phân đoạn (`process_image`)
+
+```mermaid
+flowchart LR
+    I["📥 Ảnh màu BGR<br/>720 × 845 × 3<br/>uint8 0–255"] --> G["⚫ Xám<br/>720 × 845 × 1"] --> B["🌫️ Ảnh mờ<br/>720 × 845 × 1"]
+    B --> E["〰️ Bản đồ biên Canny<br/>0 / 255 · chỉ để xem"]
+    B --> T["⬛⬜ Ảnh nhị phân<br/>0 / 255"] --> M["🎯 Mask cuối<br/>720 × 845 · vật = 255, nền = 0"]
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F7FA,stroke:#00ACC1,stroke-width:2px,color:#006064
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class I input
+    class G,B comm
+    class T proc
+    class E store
+    class M out
+```
+
+<sub>🟦 Dữ liệu vào · 🟨 Tiền xử lý · 🟪 Trích đặc trưng / mô hình · 🩵 Lưu trữ · 🟥 Đầu ra</sub>
+
+| # | Việc làm | Code | Lý do | Kết quả |
+|:-:|---|---|---|---|
+| 1 | Đọc ảnh màu | `cv2.imread()` (thứ tự kênh BGR) | Ảnh chụp bằng camera | 720×845×3 |
+| 2 | **Chuyển xám** | `cv2.cvtColor(…, COLOR_BGR2GRAY)` | Otsu và Canny làm việc trên 1 kênh độ sáng | 720×845, 0–255 |
+| 3 | **Gaussian Blur** k×k | `cv2.GaussianBlur(gray, (k,k), 0)`, k = 3–11 (mặc định 5) | Làm mịn nhiễu và vân giấy carton để ngưỡng và biên ít bị lốm đốm | Ảnh mờ |
+| 4 | **Canny** (tự động hoặc tay) | `auto_canny()`: ngưỡng = (1 ± 0,33) × trung vị | Quan sát biên vật thể. **Không dùng để tạo mask** | Bản đồ biên → `output/canny/` |
+| 5 | **Phân ngưỡng** Otsu hoặc ngưỡng tay | `cv2.threshold(…, THRESH_BINARY + THRESH_OTSU)` | Otsu tự chọn ngưỡng tách histogram thành 2 nhóm sáng/tối | Ảnh 0/255 |
+| 6 | **Đảo cực tính** nếu trung bình > 127 | `cv2.bitwise_not` | Quy ước **vật trắng – nền đen**, giả định vật chiếm ít diện tích hơn nền | → `output/binary/` |
+| 7 | **Morphology CLOSE × n** | `morphologyEx(MORPH_CLOSE, ones(k×k))`, n = 1–5 (mặc định 2) | Vá lỗ hổng và khe nứt bên trong vật | Vùng vật liền khối |
+| 8 | **Morphology OPEN × m** | `morphologyEx(MORPH_OPEN, …)`, m = 1–5 (mặc định 1) | Xoá đốm nhiễu nhỏ ngoài vật | **Mask cuối** → `output/mask/` |
+
+### 🎯 Đầu vào → đầu ra
+
+| | Mô tả |
+|---|---|
+| **Đầu vào** | 1 ảnh màu **720 × 845 × 3** (≈ 1,8 triệu giá trị) + 7 tham số trên thanh bên (kernel blur, Otsu/ngưỡng tay, kernel morphology, số lần Close/Open, Canny) |
+| **Đầu ra chính** | **Mask nhị phân 720 × 845**: 255 = vật, 0 = nền |
+| **Đầu ra phụ** | Bản đồ biên Canny và ảnh nhị phân trước morphology, để so sánh từng bước |
+
+**Vì sao giảm từ 3 kênh màu xuống 1 mask:**
+- Phân ngưỡng Otsu chỉ làm việc trên **một kênh**, nên ảnh màu được đổi sang độ sáng (xám). Thông tin màu bị bỏ đi ở bước này.
+- Mục tiêu là trả lời "điểm ảnh này thuộc **vật** hay **nền**", nên đầu ra chỉ cần **1 bit cho mỗi điểm ảnh**.
+- Đây **không phải mô hình học máy**: không có huấn luyện, mọi quyết định đến từ ngưỡng và phép hình thái học với tham số chọn tay.
+
 ## 1. Pipeline (`CodeNew.py`)
 
 ```mermaid
@@ -93,6 +152,9 @@ streamlit run CodeNew.py        # đặt ảnh trong data/, kết quả ghi vào
 5. **Không có ground truth và chỉ số đánh giá** (IoU, Dice), nên không đo được chất lượng một cách khách quan.
 6. Mỗi lần bấm nút, Streamlit xử lý và hiển thị lại **toàn bộ 36 ảnh × 6 cột**, khá chậm. Kết quả bị ghi đè, không lưu kèm tham số đã dùng.
 7. Bản trong repo không có file báo cáo, chỉ có code và kết quả.
+8. **Mask được lưu dạng JPG (nén mất dữ liệu)**: **20/36** file trong `output/mask/` có tới 16–18 mức xám thay vì chỉ 0 và 255 (kiểm tra bằng Pillow). Nếu dùng các mask này làm nhãn hoặc tính IoU thì cần phân ngưỡng lại, hoặc nên lưu dạng **PNG**.
+9. **Bỏ thông tin màu ngay từ bước đầu**: nền carton vàng và đồ vật khác nhau rõ về màu, nhưng sau khi chuyển xám độ sáng của chúng có thể gần nhau. Đây là một nguyên nhân Otsu tách sai (mục 2).
+10. **Quy tắc đảo cực tính dựa trên trung bình ảnh nhị phân** giả định vật luôn chiếm ít hơn 50 % diện tích. Khi Otsu đã tách sai (nền bị chia đôi), quy tắc này có thể đảo nhầm, khiến nền trở thành "vật".
 
 ## 6. Hướng khắc phục & tối ưu
 - **Chuẩn hoá ánh sáng trước khi phân ngưỡng**: trừ nền bằng phép *top-hat/black-hat*, hoặc chia cho ảnh nền làm mờ mạnh (Gaussian σ lớn). Hoặc dùng **ngưỡng thích nghi** (`adaptiveThreshold`), CLAHE.
